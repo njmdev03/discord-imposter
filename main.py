@@ -160,6 +160,7 @@ async def roll(interaction: discord.Interaction, imposters: int = 1, message_imp
 @bot.event
 async def on_ready():
     print(f"Logged in as {bot.user}")
+    print(f"Bot Ready!")
 
     print("Local commands:")
     for cmd in bot.tree.get_commands():
