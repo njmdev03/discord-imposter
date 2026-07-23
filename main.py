@@ -1,9 +1,10 @@
 from copy import copy
 from random import randint
 
+from discord import state
 from dotenv import load_dotenv
 import discord
-from discord import Member
+from discord import Activity, ActivityType, Game, Member
 from discord.ext import commands
 import asyncio
 import os
@@ -200,21 +201,23 @@ async def on_ready():
 
     await bot.change_presence(
         status=discord.Status.online,
-        activity=discord.Activity(
-            name="Use /help for commands",
+        activity=Activity(
+            type=discord.ActivityType.custom,
+            state="Use /help or /invite",
+            name="Use /help or /invite"
         )
     )
 
     print(f"Bot Ready!")
 
-@bot.event
-async def on_resumed():
-    await bot.change_presence(
-            status=discord.Status.online,
-            activity=discord.Activity(
-                name="Use /help for commands",
-            )
-        )
-    print(f"Changed bot presence after resume")
+# @bot.event
+# async def on_resumed():
+#     await bot.change_presence(
+#             status=discord.Status.online,
+#             activity=discord.Activity(
+#                 name="Use /help for commands",
+#             )
+#         )
+#     print(f"Changed bot presence after resume")
 
 bot.run(os.getenv("KEY", ""))
