@@ -24,6 +24,8 @@ bot = commands.Bot(
     intents=intents
 )
 
+games = {}
+
 async def send_dm(member: discord.Member, message: str):
     try:
         await member.send(message)
@@ -40,42 +42,49 @@ def get_disp_name(member: discord.Member):
     else:
         return member.name
 
-# @bot.tree.command(name="hello", description="Say hello")
-# async def hello(interaction: discord.Interaction):
-#     await interaction.response.send_message(
-#         f"Hello {interaction.user.mention}!",
-#         ephemeral=True
-#     )
+def get_user_str(arr: list, member: Member = None): # type: ignore
+            if not member == None:
+                others = copy(arr)
+                others.remove(member)
+            else:
+                others = arr
 
-# @bot.tree.command(name="who", description="List people in your voice channel")
-# async def who(interaction: discord.Interaction):
-#     member = interaction.user
+            out = ""
 
-#     if not isinstance(member, Member):
-#         await interaction.response.send_message(
-#             "This command can only be used in a server.",
-#             ephemeral=True
-#         )
-#         return
+            if len(others) <= 1:
+                out = get_disp_name(others[0])
+            elif len(others) <= 2:
+                for i, member in enumerate(others):
+                    out += f"{get_disp_name(member)}{" and " if i < len(others) - 1 else ""}"
+            else:
+                for i, member in enumerate(others):
+                    out += f"{get_disp_name(member)}{"" if i >= len(others) - 1 else ", and " if i >= len(others) - 2 else ", "}"
 
-#     if member.voice is None or member.voice.channel is None:
-#         await interaction.response.send_message(
-#             "You are not in a voice channel.",
-#             ephemeral=True
-#         )
-#         return
+            return out
 
-#     voice_channel = member.voice.channel
+@bot.tree.command(name="summary", description="Get the players and rolls from the last game")
+async def summary(interaction: discord.Interaction):
+    member = interaction.user
 
-#     names = "\n".join(
-#         m.display_name for m in voice_channel.members
-#     )
+    if not isinstance(member, Member):
+        await interaction.response.send_message(
+            "This command can only be used in a server.",
+            ephemeral=True
+        )
+        return
 
-#     await interaction.response.send_message(
-#         f"Users in {voice_channel.name}:\n{names}"
-#     )
+    # FUCK YOU YOU STUPID ASS HOE
 
-@bot.tree.command(name="roll", description="List people in your voice channel")
+    if not games.get(interaction.guild_id) or not games[interaction.guild_id].get(interaction.user.id):
+        await interaction.response.send_message(
+            "No previous game was found",
+            ephemeral=True
+        )
+        return
+
+    await interaction.response.send_message(games[interaction.guild_id][interaction.user.id])
+
+@bot.tree.command(name="roll", description="Select a random impasta from your current VC")
 async def roll(interaction: discord.Interaction, imposters: int = 1, message_imps: bool = False):
     member = interaction.user
 
@@ -116,34 +125,10 @@ async def roll(interaction: discord.Interaction, imposters: int = 1, message_imp
 
     print(f"Messaging imposters {imposter_list} and innocents {innocents}")
 
-    def get_imps(member: Member):
-            others = copy(imposter_list)
-
-            others.remove(member)
-
-            out = ""
-
-            if len(others) <= 1:
-                out = get_disp_name(others[0])
-            elif len(others) <= 2:
-                for i, member in enumerate(others):
-                    out += f"{get_disp_name(member)}{" and " if i < len(others) - 1 else ""}"
-            else:
-                for i, member in enumerate(others):
-                    out += f"{get_disp_name(member)}{"" if i >= len(others) - 1 else ", and " if i >= len(others) - 2 else ", "}"
-
-            # for i, member in enumerate(others):
-            #     out += f"{get_disp_name(member)}{", " if i < len(others) - 1 else ""}"
-
-            return out
-
     tasks = [
-        *(send_dm(member, f"You are {"the" if imposters < 2 else "an"} impasta!{f" You are allied with {get_imps(member)}"if message_imps and imposters >= 2 else ""}!") for member in imposter_list),
+        *(send_dm(member, f"You are {"the" if imposters < 2 else "an"} impasta!{f" You are allied with {get_user_str(imposter_list, member)}!"if message_imps and imposters >= 2 else ""}") for member in imposter_list),
         *(send_dm(member, f"You are innocent!") for member in innocents),
     ]
-
-    # if message_imps and imposters >= 2:
-    #     tasks.append(*(send_dm(member, f"You are allied with {get_imps(member)}") for member in imposter_list))
 
     results = await asyncio.gather(*tasks)
 
@@ -151,6 +136,18 @@ async def roll(interaction: discord.Interaction, imposters: int = 1, message_imp
 
     print(f"Imposters: {[get_disp_name(x) for x in imposter_list]}")
     print(f"Innocents: {[get_disp_name(x) for x in innocents]}")
+
+    print(f"Saving rolls...")
+
+    summary = f"The imposters were {get_user_str(imposter_list) if len(imposter_list) > 0 else "nobody"}, and the innocents were {get_user_str(innocents) if len(innocents) > 0 else "nobody"}"
+
+    guild_table = games.get(interaction.guild_id)
+
+    if guild_table == None:
+        guild_table = {}
+        games[interaction.guild_id] = guild_table
+
+    guild_table[interaction.user.id] = summary
 
     await interaction.response.send_message(
         f"Rolls sent, glhf!",
@@ -160,7 +157,6 @@ async def roll(interaction: discord.Interaction, imposters: int = 1, message_imp
 @bot.event
 async def on_ready():
     print(f"Logged in as {bot.user}")
-    print(f"Bot Ready!")
 
     print("Local commands:")
     for cmd in bot.tree.get_commands():
@@ -168,13 +164,15 @@ async def on_ready():
 
     synced = await bot.tree.sync()
 
-    for guild in auto_ids:
-        print(f"Syncing guild {guild.id}")
-        bot.tree.copy_global_to(guild=guild)
-        synced = await bot.tree.sync(guild=guild)
+    # for guild in auto_ids:
+    #     print(f"Syncing guild {guild.id}")
+    #     bot.tree.copy_global_to(guild=guild)
+    #     synced = await bot.tree.sync(guild=guild)
 
     print("Synced commands:")
     for cmd in synced:
         print(f"- {cmd.name}")
+
+    print(f"Bot Ready!")
 
 bot.run(os.getenv("KEY", ""))
