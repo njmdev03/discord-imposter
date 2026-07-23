@@ -12,7 +12,8 @@ load_dotenv()
 
 auto_ids = []
 for guild in os.getenv("AUTO_REFRESH", "").split(","):
-    auto_ids.append(discord.Object(id=guild))
+    if not guild == "":
+        auto_ids.append(discord.Object(id=guild))
 
 intents = discord.Intents.default()
 
