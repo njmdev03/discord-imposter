@@ -207,4 +207,14 @@ async def on_ready():
 
     print(f"Bot Ready!")
 
+@bot.event
+async def on_resumed():
+    await bot.change_presence(
+            status=discord.Status.online,
+            activity=discord.Activity(
+                name="Use /help for commands",
+            )
+        )
+    print(f"Changed bot presence after resume")
+
 bot.run(os.getenv("KEY", ""))
