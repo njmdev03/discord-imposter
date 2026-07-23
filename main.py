@@ -62,6 +62,30 @@ def get_user_str(arr: list, member: Member = None): # type: ignore
 
             return out
 
+@bot.tree.command(name="invite", description="Get an invite link to add the bot to your server")
+async def invite(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        "https://discord.com/oauth2/authorize?client_id=1529308930856194048&permissions=2147485696&integration_type=0&scope=bot+applications.commands",
+        ephemeral=True
+    )
+    return
+
+@bot.tree.command(name="help", description="Get an explanation of the bot")
+async def help(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        """Use `/roll` while in a voice a call. The bot will dm all users in that call their rolls.
+- Use the `imposters` parameter to set the number of imposters (e.g. `1`, `2`, `3`, defaults to `1`). The maximum number of imposters is the number of players in the call.
+- Set `include_allies` to `True` and the imposter's dms will include a list of the other imposters they are allied with.
+
+After running `/roll`, you can use `/summary` to see the rolls everyone had. Starting a new game with `/roll` will overwrite this summary with the new game. Summaries are user-specific, so the player who ran `/roll` must be the one to run `/summary`
+
+Use `/invite` to get a new invite link to add the bot to another server
+
+Use `/help` to view this message""",
+        ephemeral=True
+    )
+    return
+
 @bot.tree.command(name="summary", description="Get the players and rolls from the last game")
 async def summary(interaction: discord.Interaction):
     member = interaction.user
@@ -85,7 +109,7 @@ async def summary(interaction: discord.Interaction):
     await interaction.response.send_message(games[interaction.guild_id][interaction.user.id])
 
 @bot.tree.command(name="roll", description="Select a random impasta from your current VC")
-async def roll(interaction: discord.Interaction, imposters: int = 1, message_imps: bool = False):
+async def roll(interaction: discord.Interaction, imposters: int = 1, include_allies: bool = False):
     member = interaction.user
 
     if not isinstance(member, Member):
@@ -126,7 +150,7 @@ async def roll(interaction: discord.Interaction, imposters: int = 1, message_imp
     print(f"Messaging imposters {imposter_list} and innocents {innocents}")
 
     tasks = [
-        *(send_dm(member, f"You are {"the" if imposters < 2 else "an"} impasta!{f" You are allied with {get_user_str(imposter_list, member)}!"if message_imps and imposters >= 2 else ""}") for member in imposter_list),
+        *(send_dm(member, f"You are {"the" if imposters < 2 else "an"} impasta!{f" You are allied with {get_user_str(imposter_list, member)}!"if include_allies and imposters >= 2 else ""}") for member in imposter_list),
         *(send_dm(member, f"You are innocent!") for member in innocents),
     ]
 
@@ -164,14 +188,21 @@ async def on_ready():
 
     synced = await bot.tree.sync()
 
-    # for guild in auto_ids:
-    #     print(f"Syncing guild {guild.id}")
-    #     bot.tree.copy_global_to(guild=guild)
-    #     synced = await bot.tree.sync(guild=guild)
+    for guild in auto_ids:
+        print(f"Syncing guild {guild.id}")
+        bot.tree.copy_global_to(guild=guild)
+        synced = await bot.tree.sync(guild=guild)
 
     print("Synced commands:")
     for cmd in synced:
         print(f"- {cmd.name}")
+
+    await bot.change_presence(
+        status=discord.Status.online,
+        activity=discord.Activity(
+            name="Use /help for commands",
+        )
+    )
 
     print(f"Bot Ready!")
 
